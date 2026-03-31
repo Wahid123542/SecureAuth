@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — SecureAuth</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav>
+    <div class="logo">🔐 SecureAuth</div>
+    <div class="nav-actions">
+      <button class="btn-ghost" id="logoutBtn">Log out</button>
+    </div>
+  </nav>
+
+  <div class="dash-body">
+    <div class="dash-title">Security Dashboard</div>
+    <div class="dash-sub" id="welcomeMsg">Loading your account…</div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="statLogins">—</div>
+        <div class="stat-lbl">Total logins</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statCreated">—</div>
+        <div class="stat-lbl">Account age (days)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statLast">—</div>
+        <div class="stat-lbl">Days since last login</div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h3>Account info</h3>
+      <div class="info-row">
+        <span class="info-key">Email</span>
+        <span class="info-val" id="infoEmail">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">User ID</span>
+        <span class="info-val" id="infoId" style="font-size:11px;">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Registered</span>
+        <span class="info-val" id="infoCreated">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Password storage</span>
+        <span class="info-val"><span class="badge badge-green">bcrypt · 12 rounds</span></span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Session cookie</span>
+        <span class="info-val"><span class="badge badge-green">HttpOnly · SameSite=Lax</span></span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Rate limiting</span>
+        <span class="info-val"><span class="badge badge-green">5 attempts / 15 min</span></span>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h3>Security features implemented</h3>
+      <ul class="security-list">
+        <li>
+          <span class="sec-icon">🔑</span>
+          <div><strong>bcrypt password hashing</strong> — Passwords are salted and hashed with bcrypt (work factor 12) before being stored in the database. The plain-text password is never saved.</div>
+        </li>
+        <li>
+          <span class="sec-icon">📊</span>
+          <div><strong>Entropy-based strength meter</strong> — Calculated as <code>length × log₂(charset_size)</code>. A score of 60+ bits is considered strong. Common passwords are detected and blocked.</div>
+        </li>
+        <li>
+          <span class="sec-icon">⏱️</span>
+          <div><strong>Timing-safe authentication</strong> — bcrypt runs even when the email doesn't exist, preventing user enumeration through response-time differences.</div>
+        </li>
+        <li>
+          <span class="sec-icon">🚫</span>
+          <div><strong>Brute-force protection</strong> — 5 failed login attempts for the same email triggers a 15-minute lockout, enforced server-side via SQLite audit log.</div>
+        </li>
+        <li>
+          <span class="sec-icon">🔄</span>
+          <div><strong>Session regeneration</strong> — The session ID is regenerated on every login to prevent session fixation attacks.</div>
+        </li>
+        <li>
+          <span class="sec-icon">🛡️</span>
+          <div><strong>Security headers via Helmet.js</strong> — Content-Security-Policy, X-Frame-Options, HSTS, and more applied automatically.</div>
+        </li>
+        <li>
+          <span class="sec-icon">🍪</span>
+          <div><strong>HttpOnly + SameSite cookies</strong> — Session cookies are inaccessible to JavaScript and not sent on cross-site requests, mitigating XSS and CSRF.</div>
+        </li>
+        <li>
+          <span class="sec-icon">🎲</span>
+          <div><strong>Password generator</strong> — Generates cryptographically random passwords with guaranteed character diversity (uppercase, lowercase, digits, symbols).</div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    async function loadUser() {
+      try {
+        const res  = await fetch('/api/me');
+        if (!res.ok) { window.location.href = '/login'; return; }
+        const { user } = await res.json();
+
+        const now     = Math.floor(Date.now() / 1000);
+        const ageDays = Math.floor((now - user.created_at) / 86400);
+        const lastDays= user.last_login ? Math.floor((now - user.last_login) / 86400) : '—';
+
+        document.getElementById('welcomeMsg').textContent  = `Logged in as ${user.email}`;
+        document.getElementById('statLogins').textContent  = user.login_count;
+        document.getElementById('statCreated').textContent = ageDays;
+        document.getElementById('statLast').textContent    = lastDays === 0 ? 'Today' : lastDays;
+
+        document.getElementById('infoEmail').textContent   = user.email;
+        document.getElementById('infoId').textContent      = user.id;
+        document.getElementById('infoCreated').textContent = new Date(user.created_at * 1000).toLocaleString();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/auth/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    loadUser();
+  </script>
+</body>
+</html>

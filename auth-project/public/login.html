@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — SecureAuth</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="page-center">
+    <div class="card">
+      <div class="card-title">Welcome back</div>
+      <div class="card-sub">Sessions use HttpOnly cookies &amp; regenerate on login.</div>
+
+      <div id="flash" class="flash"></div>
+
+      <div class="form-group">
+        <label>Email</label>
+        <div class="input-wrap">
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <div class="input-wrap">
+          <input type="password" id="password" placeholder="Your password" autocomplete="current-password" />
+          <button class="eye-btn" id="togglePw" title="Show password">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="loginBtn">Sign in</button>
+
+      <div class="switch-line">
+        No account? <a href="/register" class="link">Create one</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const emailIn  = document.getElementById('email');
+    const pwInput  = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const flash    = document.getElementById('flash');
+    let visible    = false;
+
+    document.getElementById('togglePw').onclick = () => {
+      visible = !visible;
+      pwInput.type = visible ? 'text' : 'password';
+    };
+
+    async function doLogin() {
+      flash.className = 'flash';
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing in…';
+
+      try {
+        const res  = await fetch('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailIn.value.trim(), password: pwInput.value }),
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          window.location.href = data.redirect;
+        } else {
+          flash.textContent = data.error || 'Invalid credentials.';
+          flash.className   = 'flash err';
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Sign in';
+        }
+      } catch {
+        flash.textContent = 'Network error. Please try again.';
+        flash.className   = 'flash err';
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign in';
+      }
+    }
+
+    loginBtn.addEventListener('click', doLogin);
+
+    // Allow Enter key
+    [emailIn, pwInput].forEach(el => {
+      el.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    });
+  </script>
+</body>
+</html>

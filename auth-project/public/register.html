@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create account — SecureAuth</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="page-center">
+    <div class="card">
+      <div class="card-title">Create account</div>
+      <div class="card-sub">Passwords are hashed with bcrypt before storage.</div>
+
+      <div id="flash" class="flash"></div>
+
+      <div class="form-group">
+        <label>Email</label>
+        <div class="input-wrap">
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <div class="input-wrap">
+          <input type="password" id="password" placeholder="Create a strong password" autocomplete="new-password" />
+          <button class="eye-btn" id="togglePw" title="Show password">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+
+        <div class="gen-wrap">
+          <button class="gen-btn" id="genBtn">🎲 Generate strong password</button>
+        </div>
+
+        <div class="bars">
+          <div class="bar" id="b0"></div>
+          <div class="bar" id="b1"></div>
+          <div class="bar" id="b2"></div>
+          <div class="bar" id="b3"></div>
+        </div>
+
+        <div class="strength-row">
+          <span class="strength-txt" id="sTxt" style="color:var(--hint);">—</span>
+          <span class="entropy-txt"  id="eTxt"></span>
+        </div>
+
+        <div class="mini-stats" id="miniStats" style="display:none;">
+          <div class="mini-card"><div class="mini-val" id="mini-len">0</div><div class="mini-lbl">Length</div></div>
+          <div class="mini-card"><div class="mini-val" id="mini-types">0</div><div class="mini-lbl">Char types</div></div>
+          <div class="mini-card"><div class="mini-val" id="mini-bits">0</div><div class="mini-lbl">Bits entropy</div></div>
+        </div>
+
+        <div class="checks" style="margin-top:12px;">
+          <div class="chk" id="c-len">    <span class="dot"></span><span>8+ characters</span></div>
+          <div class="chk" id="c-upper">  <span class="dot"></span><span>Uppercase</span></div>
+          <div class="chk" id="c-lower">  <span class="dot"></span><span>Lowercase</span></div>
+          <div class="chk" id="c-num">    <span class="dot"></span><span>Number</span></div>
+          <div class="chk" id="c-sym">    <span class="dot"></span><span>Symbol</span></div>
+          <div class="chk" id="c-norep">  <span class="dot"></span><span>No repeats</span></div>
+        </div>
+
+        <div class="banner" id="banner"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Confirm password</label>
+        <div class="input-wrap">
+          <input type="password" id="confirm" placeholder="Repeat your password" autocomplete="new-password" />
+          <button class="eye-btn" id="toggleCf" title="Show password">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="match-hint" id="matchHint"></div>
+      </div>
+
+      <button class="btn-primary" id="submitBtn" disabled>Create account</button>
+
+      <div class="switch-line">
+        Already have an account? <a href="/login" class="link">Sign in</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/password-strength.js"></script>
+  <script>
+    const pwInput  = document.getElementById('password');
+    const cfInput  = document.getElementById('confirm');
+    const emailIn  = document.getElementById('email');
+    const submitBtn= document.getElementById('submitBtn');
+    const flash    = document.getElementById('flash');
+    const matchHint= document.getElementById('matchHint');
+
+    let visible = false, pwScore = -1;
+
+    function toggleVis() {
+      visible = !visible;
+      pwInput.type = cfInput.type = visible ? 'text' : 'password';
+    }
+    document.getElementById('togglePw').onclick = toggleVis;
+    document.getElementById('toggleCf').onclick = toggleVis;
+
+    // Password generator
+    document.getElementById('genBtn').onclick = () => {
+      const pw = generatePassword(18);
+      pwInput.value = pw;
+      pwInput.dispatchEvent(new Event('input'));
+      cfInput.value = pw;
+      cfInput.dispatchEvent(new Event('input'));
+      if (!visible) toggleVis();
+    };
+
+    // Strength meter
+    bindStrengthMeter({
+      pwInput,
+      bars: [0,1,2,3].map(i => document.getElementById('b'+i)),
+      strengthTxt: document.getElementById('sTxt'),
+      entropyTxt:  document.getElementById('eTxt'),
+      checks: {
+        'c-len':   document.getElementById('c-len'),
+        'c-upper': document.getElementById('c-upper'),
+        'c-lower': document.getElementById('c-lower'),
+        'c-num':   document.getElementById('c-num'),
+        'c-sym':   document.getElementById('c-sym'),
+        'c-norep': document.getElementById('c-norep'),
+      },
+      banner:    document.getElementById('banner'),
+      miniStats: document.getElementById('miniStats'),
+      onUpdate(r) {
+        pwScore = r ? r.score : -1;
+        updateSubmit();
+      },
+    });
+
+    // Confirm match
+    cfInput.addEventListener('input', () => {
+      const pw = pwInput.value, cf = cfInput.value;
+      if (!cf)       { matchHint.textContent = ''; matchHint.className = 'match-hint'; }
+      else if (pw === cf) { matchHint.textContent = '✓ Passwords match'; matchHint.className = 'match-hint ok'; }
+      else           { matchHint.textContent = '✗ Passwords do not match'; matchHint.className = 'match-hint bad'; }
+      updateSubmit();
+    });
+
+    emailIn.addEventListener('input', updateSubmit);
+
+    function updateSubmit() {
+      const ready = emailIn.value.includes('@') &&
+                    pwInput.value &&
+                    pwInput.value === cfInput.value &&
+                    pwScore >= 2;
+      submitBtn.disabled = !ready;
+    }
+
+    // Submit
+    submitBtn.addEventListener('click', async () => {
+      flash.className = 'flash';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating account…';
+
+      try {
+        const res  = await fetch('/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailIn.value.trim(), password: pwInput.value }),
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          window.location.href = data.redirect;
+        } else {
+          flash.textContent = data.error || 'Something went wrong.';
+          flash.className   = 'flash err';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Create account';
+        }
+      } catch {
+        flash.textContent = 'Network error. Please try again.';
+        flash.className   = 'flash err';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create account';
+      }
+    });
+  </script>
+</body>
+</html>
